@@ -96,6 +96,8 @@ Mount writable persistent storage at `/data` for UID 1654 (override with `TOKEN_
 | `ALERTCENTER_URL` | AlertCenter HTTP(S) endpoint, without embedded credentials, query or fragment | Required |
 | `ALERTCENTER_API_KEY` | AlertCenter API key | Required |
 | `TOKEN_DIRECTORY` | Writable directory for the persisted rotating GitLab credential | `/data` |
+| `PIPELINE_REFERENCE_URL` | Optional HTTP(S) reference/runbook URL attached to default-branch pipeline incidents | Unset |
+| `NINJA_REFERENCE_URL` | Optional HTTP(S) reference/runbook URL attached to stalled NugetNinja compliance incidents | Unset |
 
 Supply secrets through your process or deployment environment. Do not commit real tokens. Persist the token directory across process or container replacement; a saved token takes precedence over the initial environment token.
 
