@@ -29,7 +29,15 @@ internal static class Program
     }
 }
 
-internal sealed record Settings(string GitLabUrl, string GitLabToken, string AlertCenterUrl, string AlertCenterKey, string[] Groups, string TokenDirectory)
+internal sealed record Settings(
+    string GitLabUrl,
+    string GitLabToken,
+    string AlertCenterUrl,
+    string AlertCenterKey,
+    string[] Groups,
+    string TokenDirectory,
+    string? PipelineReferenceUrl = null,
+    string? NinjaReferenceUrl = null)
 {
     internal static Settings Load()
     {
@@ -43,12 +51,29 @@ internal sealed record Settings(string GitLabUrl, string GitLabToken, string Ale
                 throw new InvalidOperationException($"{name} must be an HTTP(S) endpoint without credentials, query or fragment.");
             return value.TrimEnd('/');
         }
+        static string? OptionalReferenceUrl(string name)
+        {
+            var raw = Environment.GetEnvironmentVariable(name);
+            if (string.IsNullOrWhiteSpace(raw))
+                return null;
+            var value = raw.Trim();
+            if (value.Length > 2048 || !Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+                uri.Scheme is not ("http" or "https") || uri.UserInfo.Length != 0)
+                throw new InvalidOperationException($"{name} must be an HTTP(S) URL without credentials and at most 2048 characters.");
+            return value;
+        }
         var groups = Required("GITLAB_GROUPS").Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
         if (groups.Length == 0 || groups.Any(x => x.StartsWith('/') || x.EndsWith('/') || x.Contains("//")))
             throw new InvalidOperationException("GITLAB_GROUPS must contain exact group paths.");
-        return new Settings(Endpoint("GITLAB_URL"), Required("GITLAB_ACCESS_TOKEN"),
-            Endpoint("ALERTCENTER_URL"), Required("ALERTCENTER_API_KEY"), groups,
-            Environment.GetEnvironmentVariable("TOKEN_DIRECTORY") ?? "/data");
+        return new Settings(
+            Endpoint("GITLAB_URL"),
+            Required("GITLAB_ACCESS_TOKEN"),
+            Endpoint("ALERTCENTER_URL"),
+            Required("ALERTCENTER_API_KEY"),
+            groups,
+            Environment.GetEnvironmentVariable("TOKEN_DIRECTORY") ?? "/data",
+            OptionalReferenceUrl("PIPELINE_REFERENCE_URL"),
+            OptionalReferenceUrl("NINJA_REFERENCE_URL"));
     }
 }
 

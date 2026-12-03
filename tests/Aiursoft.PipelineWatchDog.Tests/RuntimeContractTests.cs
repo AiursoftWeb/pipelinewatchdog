@@ -18,6 +18,8 @@ public sealed class RuntimeContractTests
         environment.Set("ALERTCENTER_API_KEY", "test-key");
         environment.Set("GITLAB_GROUPS", "aiursoft, aiursoft, aiursoft/team");
         environment.Set("TOKEN_DIRECTORY", environment.DirectoryPath);
+        environment.Set("PIPELINE_REFERENCE_URL", null);
+        environment.Set("NINJA_REFERENCE_URL", null);
         File.Delete(Program.HealthFile);
     }
 
@@ -36,6 +38,47 @@ public sealed class RuntimeContractTests
         Assert.AreEqual("https://alerts.example", settings.AlertCenterUrl);
         CollectionAssert.AreEqual(new[] { "aiursoft", "aiursoft/team" }, settings.Groups);
         Assert.AreEqual(environment.DirectoryPath, settings.TokenDirectory);
+        Assert.IsNull(settings.PipelineReferenceUrl);
+        Assert.IsNull(settings.NinjaReferenceUrl);
+    }
+
+    [TestMethod]
+    public void OptionalReferenceUrlsAreTrimmedAndPreserveQueryAndFragment()
+    {
+        environment.Set("PIPELINE_REFERENCE_URL", "  https://docs.example/runbooks/pipeline.html?lang=en#triage  ");
+        environment.Set("NINJA_REFERENCE_URL", "\thttps://docs.example/runbooks/ninja.html#recovery\n");
+        var settings = Settings.Load();
+        Assert.AreEqual("https://docs.example/runbooks/pipeline.html?lang=en#triage", settings.PipelineReferenceUrl);
+        Assert.AreEqual("https://docs.example/runbooks/ninja.html#recovery", settings.NinjaReferenceUrl);
+    }
+
+    [TestMethod]
+    public void WhitespaceReferenceUrlsAreTreatedAsUnset()
+    {
+        environment.Set("PIPELINE_REFERENCE_URL", "   ");
+        environment.Set("NINJA_REFERENCE_URL", "\t\n");
+        var settings = Settings.Load();
+        Assert.IsNull(settings.PipelineReferenceUrl);
+        Assert.IsNull(settings.NinjaReferenceUrl);
+    }
+
+    [TestMethod]
+    [DataRow("PIPELINE_REFERENCE_URL", "ftp://docs.example/runbook.html")]
+    [DataRow("PIPELINE_REFERENCE_URL", "https://user:pass@docs.example/runbook.html")]
+    [DataRow("PIPELINE_REFERENCE_URL", "/relative/runbook.html")]
+    [DataRow("NINJA_REFERENCE_URL", "javascript:alert(1)")]
+    [DataRow("NINJA_REFERENCE_URL", "https://token@docs.example/runbook.html")]
+    public void RejectInvalidReferenceUrls(string variable, string value)
+    {
+        environment.Set(variable, value);
+        Assert.ThrowsExactly<InvalidOperationException>(() => Settings.Load());
+    }
+
+    [TestMethod]
+    public void RejectOverlongReferenceUrl()
+    {
+        environment.Set("PIPELINE_REFERENCE_URL", "https://docs.example/" + new string('a', 2040));
+        Assert.ThrowsExactly<InvalidOperationException>(() => Settings.Load());
     }
 
     [TestMethod]
